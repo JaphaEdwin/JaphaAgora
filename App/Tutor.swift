@@ -41,6 +41,7 @@ actor LocalTutor {
         var bytes=Data()
         for _ in 0..<144 {
             try Task.checkCancellation()
+            if ProcessInfo.processInfo.thermalState == .critical || ProcessInfo.processInfo.thermalState == .serious {throw LocalError.failure("Device temperature rose. Generation stopped.")}
             var token=llama_sampler_sample(sampler,ctx,-1)
             if llama_vocab_is_eog(vocab,token){break}
             var piece=[CChar](repeating:0,count:512)
@@ -73,6 +74,8 @@ struct TutorView: View {
     @State private var job:Task<Void,Never>?
     @State private var downloadJob:Task<Void,Never>?
     @State private var tutor=LocalTutor()
+    @State private var voiceID:UUID?
+    @State private var autoSpeak=true
     private let modelURL=URL(string:"https://huggingface.co/Qwen/Qwen2.5-0.5B-Instruct-GGUF/resolve/main/qwen2.5-0.5b-instruct-q4_k_m.gguf")!
     private var dir:URL { FileManager.default.urls(for:.applicationSupportDirectory,in:.userDomainMask)[0] }
     private var model:URL {dir.appendingPathComponent("qwen2.5-0.5b-q4.gguf")}
@@ -112,8 +115,26 @@ struct TutorView: View {
                     }.padding().frame(maxWidth:.infinity,alignment:.leading).background(.thinMaterial,in:RoundedRectangle(cornerRadius:16))
                 }
                 TextField("Say or type your response",text:$draft,axis:.vertical).textFieldStyle(.roundedBorder).disabled(busy)
+                Toggle("Speak AI replies",isOn:$autoSpeak)
+                if let id=voiceID,studio.recording && studio.current==id {
+                    ProgressView(value:Double(studio.level))
+                    Button("Stop & transcribe"){studio.stop();Task{await studio.recognize(id)}}.buttonStyle(.borderedProminent)
+                } else if let id=voiceID,let a=studio.attempt(id),a.audio != nil {
+                    HStack{
+                        Button("Transcribe"){Task{await studio.recognize(id)}}
+                        Button("New voice turn"){voiceID=nil}
+                        if !a.response.isEmpty{Button("Use transcript"){draft=a.response;voiceID=nil}}
+                    }.disabled(studio.processing || busy)
+                    if studio.processing{ProgressView()}
+                    if !a.response.isEmpty{Text(a.response).font(.subheadline).textSelection(.enabled)}
+                } else {
+                    Button("Record voice response"){
+                        let l=Lesson(id:"tutor-voice",language:language,mode:.conversation,title:"AI voice turn",explanation:"Speak",question:"Respond",model:"",meaning:"",analysis:"",openEnded:true)
+                        if let id=studio.startLesson(l){voiceID=id;Task{await studio.begin(id)}}
+                    }.disabled(busy || studio.processing || studio.recording)
+                }
                 HStack{
-                    Button("Send offline"){send()}.buttonStyle(.borderedProminent).disabled(!installed || busy || draft.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty)
+                    Button("Send offline"){send()}.buttonStyle(.borderedProminent).disabled(!installed || busy || studio.recording || studio.processing || draft.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty)
                     if busy {ProgressView();Button("Stop"){job?.cancel()}}
                 }
                 if !status.isEmpty{Text(status).font(.footnote).foregroundStyle(.secondary)}
@@ -128,7 +149,8 @@ struct TutorView: View {
             }.padding()
         }.navigationTitle("AI tutor").navigationBarTitleDisplayMode(.inline)
         .onAppear{load()}
-        .onChange(of:language){_,_ in load()}
+        .onChange(of:language){_,_ in if studio.recording && studio.current==voiceID{studio.stop()};voiceID=nil;load()}
+        .onDisappear{if studio.recording && studio.current==voiceID{studio.stop()};job?.cancel()}
         .fileImporter(isPresented:$importing,allowedContentTypes:[.data]){result in
             do{let u=try result.get();let access=u.startAccessingSecurityScopedResource();defer{if access{u.stopAccessingSecurityScopedResource()}};try install(u);status="Model imported."}catch{status=error.localizedDescription}
         }
@@ -165,7 +187,7 @@ struct TutorView: View {
         let p=prompt;let path=model.path
         job=Task{
             defer{busy=false;job=nil}
-            do{let response=try await tutor.generate(path:path,prompt:p);try Task.checkCancellation();messages.append(TutorMessage(user:false,text:response));save();status=""}
+            do{let response=try await tutor.generate(path:path,prompt:p);try Task.checkCancellation();messages.append(TutorMessage(user:false,text:response));save();status="";if autoSpeak{studio.speak(response,language:language)}}
             catch{status=error.localizedDescription}
         }
     }

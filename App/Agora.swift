@@ -29,6 +29,13 @@ struct Home: View {
                                 NavigationLink { Practice(lesson:next) } label:{Text("Begin guided practice").frame(maxWidth:.infinity).padding(12).background(.white,in:RoundedRectangle(cornerRadius:12)).foregroundStyle(.black)}
                             }
                         }.padding(22).foregroundStyle(.white).frame(maxWidth:.infinity,alignment:.leading).background(Color(red:0.08,green:0.27,blue:0.22),in:RoundedRectangle(cornerRadius:24))
+                        NavigationLink { TutorView() } label: {
+                            HStack {
+                                Image(systemName:"bubble.left.and.bubble.right.fill").font(.title2)
+                                VStack(alignment:.leading) { Text("AI conversation").font(.headline); Text("Offline model · ChatGPT handoff").font(.caption).foregroundStyle(.secondary) }
+                                Spacer(); Image(systemName:"chevron.right")
+                            }.padding().background(.thinMaterial,in:RoundedRectangle(cornerRadius:16))
+                        }.buttonStyle(.plain)
                         Text("Learning path").font(.title2.bold())
                         NavigationLink { LessonList(language:language,mode:nil) } label:{
                             HStack { Image(systemName:"list.number").font(.title2); VStack(alignment:.leading) { Text("From patterns to expression").font(.headline); Text("\(lessons.count) guided lessons · recommended order").font(.caption).foregroundStyle(.secondary) }; Spacer(); Image(systemName:"chevron.right") }.padding().background(.thinMaterial,in:RoundedRectangle(cornerRadius:16))

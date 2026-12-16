@@ -12,7 +12,7 @@ enum Mode: String, CaseIterable, Codable, Identifiable {
     var title: String { switch self { case .thinking: return "Thinking studio"; case .roots: return "Root lab"; case .sentences: return "Sentence lab"; default: return rawValue.capitalized } }
     var icon: String { switch self { case .thinking: return "lightbulb"; case .roots: return "point.3.connected.trianglepath.dotted"; case .sentences: return "text.alignleft"; case .conversation: return "bubble.left.and.bubble.right"; case .pronunciation: return "waveform"; case .listening: return "headphones"; case .debate: return "scale.3d"; case .roleplay: return "person.2"; case .oratory: return "mic"; case .writing: return "pencil.line" } }
 }
-struct Lesson: Identifiable {
+struct Lesson: Identifiable, Codable {
     let id: String
     let language: Language
     let mode: Mode
@@ -23,6 +23,7 @@ struct Lesson: Identifiable {
     let meaning: String
     let analysis: String
     var openEnded: Bool = false
+    var level: String? = nil
 }
 let curriculum: [Lesson] = [
     .init(id:"f01",language:.french,mode:.thinking,title:"Make intentions",explanation:"Je veux means I want. An infinitive after veux names the action. Parler means to speak; apprendre means to learn; comprendre means to understand.",question:"Construct aloud: I want to understand French.",model:"Je veux comprendre le français.",meaning:"I want to understand French.",analysis:"Je (I) + veux (want) + comprendre (to understand) + le français (French). The second verb stays in its infinitive."),

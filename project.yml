@@ -7,16 +7,12 @@ targets:
     type: application
     platform: iOS
     sources: [App]
-    dependencies:
-      - framework: Vendor/llama.xcframework
-        embed: true
-        codeSign: false
     settings:
       base:
         SWIFT_VERSION: '5.0'
         PRODUCT_BUNDLE_IDENTIFIER: com.japha.agora
-        MARKETING_VERSION: '1.1'
-        CURRENT_PROJECT_VERSION: '4'
+        MARKETING_VERSION: '2.0'
+        CURRENT_PROJECT_VERSION: '5'
         GENERATE_INFOPLIST_FILE: YES
         INFOPLIST_KEY_CFBundleDisplayName: Japha Agora
         INFOPLIST_KEY_NSMicrophoneUsageDescription: Record your speaking practice.

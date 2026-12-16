@@ -1,2 +1,2 @@
-# Japha Agora
-Private-first communication training for French, Modern Standard Arabic and English. Original reasoning-based curriculum inspired by Language Transfer and Robertsonian techniques; not affiliated with either. Offline speech availability varies by device. No fabricated pronunciation scores. iOS 26+, unsigned IPA via Actions. Export recordings before uninstalling.
+# Japha Agora 2.0
+Offline-first language training. Native speech recording, synthesis and optional on-device transcription. Guided French conversation requires no generative model; optional manual ChatGPT handoff. Siri App Shortcuts open French practice and guided conversation; device and sideload compatibility must be tested. Added 24 French grammar lessons; not a complete A1–B2 curriculum or proficiency certification. Existing lesson IDs and storage retained. Unsigned IPA via Actions.

@@ -28,7 +28,7 @@ struct ProgressData: Codable {
     @Published private(set) var data = ProgressData()
     @Published private(set) var importedLessons:[Lesson]=[]
     @Published private(set) var immersion:[ImmersionItem]=[]
-    var allLessons:[Lesson] { curriculum + advancedLessons + importedLessons }
+    var allLessons:[Lesson] { curriculum + academyLessons + advancedLessons + importedLessons }
     @Published var notice = ""
     @Published private(set) var recording = false
     @Published private(set) var processing = false

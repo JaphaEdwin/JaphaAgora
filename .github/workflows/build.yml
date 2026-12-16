@@ -30,18 +30,10 @@ jobs:
               assert sum(i.startswith(prefix) for i in ids) == count
           extra = re.findall(r'\.init\(id:"([^"]+)"', Path('App/Expansion.swift').read_text())
           assert len(extra) == 12 and len(set(ids + extra)) == 46
-          print('Verified 46 unique lesson IDs across core and expanded curriculum')
+          academy = re.findall(r'\.init\(id:"([^"]+)"', Path('App/Academy.swift').read_text())
+          assert len(academy) >= 20 and len(set(ids + extra + academy)) == 46 + len(academy)
+          print('Verified', 46 + len(academy), 'unique lesson IDs')
           PY
-      - name: Fetch pinned llama.cpp framework
-        run: |
-          set -euxo pipefail
-          curl --fail --location --retry 3 -o llama.zip https://github.com/ggml-org/llama.cpp/releases/download/b5046/llama-b5046-xcframework.zip
-          echo 'c19be78b5f00d8d29a25da41042cb7afa094cbf6280a225abe614b03b20029ab  llama.zip' | shasum -a 256 -c -
-          unzip -q llama.zip -d llama-vendor
-          mkdir -p Vendor
-          FRAMEWORK=$(find llama-vendor -type d -name llama.xcframework -print -quit)
-          test -n "$FRAMEWORK"
-          mv "$FRAMEWORK" Vendor/llama.xcframework
       - name: Generate project
         run: |
           brew install xcodegen
@@ -59,7 +51,7 @@ jobs:
           test -f "$APP/JaphaAgora"
           /usr/libexec/PlistBuddy -c 'Print :CFBundleIcons:CFBundlePrimaryIcon:CFBundleIconName' "$APP/Info.plist" | grep -Fx AppIcon
           find "$APP" -maxdepth 1 -name 'AppIcon*.png' -print | grep .
-          test -d "$APP/Frameworks/llama.framework"
+          test ! -d "$APP/Frameworks/llama.framework"
           otool -L "$APP/JaphaAgora"
           plutil -lint "$APP/Info.plist"
           for KEY in CFBundleName CFBundleIdentifier CFBundleExecutable CFBundleVersion CFBundleShortVersionString NSMicrophoneUsageDescription NSSpeechRecognitionUsageDescription; do

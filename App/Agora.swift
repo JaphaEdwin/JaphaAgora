@@ -5,6 +5,8 @@ import SwiftUI
     var body:some Scene { WindowGroup { Home().environmentObject(studio).tint(Color(red:0.08,green:0.40,blue:0.31)) } }
 }
 struct Home: View {
+    @AppStorage("agoraRoute") private var agoraRoute=""
+    @State private var voiceRoute=""
     @EnvironmentObject var studio:Studio
     @AppStorage("language") private var language=Language.french
     @AppStorage("goal") private var goal=15
@@ -32,11 +34,11 @@ struct Home: View {
                         NavigationLink { TutorView() } label: {
                             HStack {
                                 Image(systemName:"bubble.left.and.bubble.right.fill").font(.title2)
-                                VStack(alignment:.leading) { Text("AI conversation").font(.headline); Text("Offline model · ChatGPT handoff").font(.caption).foregroundStyle(.secondary) }
+                                VStack(alignment:.leading) { Text("Conversation studio").font(.headline); Text("Native voice · No model download").font(.caption).foregroundStyle(.secondary) }
                                 Spacer(); Image(systemName:"chevron.right")
                             }.padding().background(.thinMaterial,in:RoundedRectangle(cornerRadius:16))
                         }.buttonStyle(.plain)
-                        NavigationLink { ExpansionView() } label:{Label("A1–C2 pathways & lesson packs",systemImage:"map").frame(maxWidth:.infinity,alignment:.leading).padding().background(.thinMaterial,in:RoundedRectangle(cornerRadius:16))}.buttonStyle(.plain)
+                        NavigationLink { ExpansionView() } label:{Label("French academy & lesson packs",systemImage:"map").frame(maxWidth:.infinity,alignment:.leading).padding().background(.thinMaterial,in:RoundedRectangle(cornerRadius:16))}.buttonStyle(.plain)
                         NavigationLink { RhythmView() } label:{Label("Immersion & Rhythm",systemImage:"headphones").frame(maxWidth:.infinity,alignment:.leading).padding().background(.thinMaterial,in:RoundedRectangle(cornerRadius:16))}.buttonStyle(.plain)
                         Text("Learning path").font(.title2.bold())
                         NavigationLink { LessonList(language:language,mode:nil) } label:{
@@ -81,6 +83,16 @@ struct Home: View {
                     Section("Preferences"){Stepper("Daily goal: \(goal) min",value:$goal,in:5...60,step:5);Text("MSA is not Algerian Darija. Speech recognition is not pronunciation scoring. Offline availability depends on the installed language models.")}
                 }.navigationTitle("Progress")
             }.tabItem{Label("Progress",systemImage:"chart.bar")}
+        }.onChange(of:agoraRoute, initial:true){_,value in if !value.isEmpty { voiceRoute=value; agoraRoute="" } }
+        .sheet(isPresented:Binding(get:{!voiceRoute.isEmpty},set:{if !$0{voiceRoute=""}})){
+            NavigationStack {
+                Group {
+                    if voiceRoute=="conversation" { TutorView() }
+                    else if voiceRoute=="review" { LessonList(language:.french,mode:nil) }
+                    else if let next=studio.next(.french) { Practice(lesson:next) }
+                    else { Text("No lesson available") }
+                }.toolbar { ToolbarItem(placement:.cancellationAction){Button("Close"){voiceRoute=""}} }
+            }
         }.sheet(isPresented:Binding(get:{!welcomed},set:{if !$0{welcomed=true}})){
             ScrollView { VStack(alignment:.leading,spacing:20){
                 Image(systemName:"waveform").font(.system(size:54))

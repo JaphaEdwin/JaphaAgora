@@ -78,6 +78,43 @@ struct ProgressData: Codable {
             try d.write(to:index,options:[.atomic,.completeFileProtectionUntilFirstUserAuthentication]); return true
         } catch { notice = "Save failed: " + error.localizedDescription; return false }
     }
+    func exportLearning() throws -> URL {
+        guard healthy,!recording,!processing else{throw LocalError.failure("Learning records unavailable or busy.")}
+        let defaults=UserDefaults.standard
+        let words=(try? JSONDecoder().decode([PersonalWord].self,from:defaults.data(forKey:"personalWordsV1") ?? Data())) ?? []
+        let payload=LearningBackup(version:1,progress:data,packs:importedLessons,immersion:immersion,words:words,darija:defaults.string(forKey:"darijaKnownV1") ?? "")
+        let u=fm.temporaryDirectory.appendingPathComponent("Agora-learning-"+UUID().uuidString+".json")
+        try JSONEncoder().encode(payload).write(to:u,options:.atomic);return u
+    }
+    func mergeLearning(_ bytes:Data)throws{
+        guard healthy,!recording,!processing else{throw LocalError.failure("Learning records unavailable or busy.")}
+        let incoming=try JSONDecoder().decode(LearningBackup.self,from:bytes)
+        guard incoming.version==1,incoming.progress.attempts.count<=20000,incoming.packs.count<=3000,incoming.immersion.count<=5000,incoming.words.count<=10000 else{throw LocalError.failure("Unsupported backup.")}
+        let previous=data
+        var attemptIDs=Set(data.attempts.map(\.id))
+        for var a in incoming.progress.attempts where attemptIDs.insert(a.id).inserted {a.audio=nil;data.attempts.append(a)}
+        data.attempts.sort{$0.date>$1.date}
+        for (id,r) in incoming.progress.reviews where r.repetitions>=0 && r.interval>=0 && r.interval<=60 {if data.reviews[id]==nil || r.repetitions>(data.reviews[id]?.repetitions ?? 0){data.reviews[id]=r}}
+        guard persist() else{data=previous;throw LocalError.failure("Could not save learning history.")}
+        var ids=Set(allLessons.map(\.id))
+        let newPacks=incoming.packs.filter{$0.id.hasPrefix("custom-") && ids.insert($0.id).inserted}
+        if !newPacks.isEmpty{
+            let next=importedLessons+newPacks
+            guard next.count<=3000 else{throw LocalError.failure("History merged; lesson pack limit reached.")}
+            try JSONEncoder().encode(next).write(to:folder.appendingPathComponent("packs.json"),options:.atomic);importedLessons=next
+        }
+        var immersionIDs=Set(immersion.map(\.id))
+        let nextImmersion=immersion+incoming.immersion.filter{immersionIDs.insert($0.id).inserted}
+        guard nextImmersion.count<=5000 else{throw LocalError.failure("History merged; immersion limit reached.")}
+        try JSONEncoder().encode(nextImmersion).write(to:folder.appendingPathComponent("immersion.json"),options:.atomic);immersion=nextImmersion
+        let defaults=UserDefaults.standard
+        var words=(try? JSONDecoder().decode([PersonalWord].self,from:defaults.data(forKey:"personalWordsV1") ?? Data())) ?? []
+        var wordIDs=Set(words.map(\.id))
+        words.append(contentsOf:incoming.words.filter{wordIDs.insert($0.id).inserted})
+        defaults.set(try JSONEncoder().encode(words),forKey:"personalWordsV1")
+        let known=Set((defaults.string(forKey:"darijaKnownV1") ?? "").split(separator:",").map(String.init)+incoming.darija.split(separator:",").map(String.init))
+        defaults.set(known.sorted().joined(separator:","),forKey:"darijaKnownV1")
+    }
     func attempt(_ id: UUID) -> Attempt? { data.attempts.first { $0.id == id } }
     func edit(_ id: UUID, _ change: (inout Attempt)->Void) {
         guard healthy, let i = data.attempts.firstIndex(where:{$0.id==id}) else { return }

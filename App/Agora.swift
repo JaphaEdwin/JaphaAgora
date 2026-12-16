@@ -43,6 +43,7 @@ struct Home: View {
                         NavigationLink { RhythmView() } label:{Label("Immersion & Rhythm",systemImage:"headphones").frame(maxWidth:.infinity,alignment:.leading).padding().background(.thinMaterial,in:RoundedRectangle(cornerRadius:16))}.buttonStyle(.plain)
                         NavigationLink { SkillsCentre() } label:{Label("Skills centre & field missions",systemImage:"graduationcap").frame(maxWidth:.infinity,alignment:.leading).padding().background(.thinMaterial,in:RoundedRectangle(cornerRadius:16))}.buttonStyle(.plain)
                         NavigationLink { PersonalWords() } label:{Label("My vocabulary",systemImage:"text.book.closed").frame(maxWidth:.infinity,alignment:.leading).padding().background(.thinMaterial,in:RoundedRectangle(cornerRadius:16))}.buttonStyle(.plain)
+                        NavigationLink { DarijaCourse() } label:{Label("Algerian Darija · everyday speech",systemImage:"globe").frame(maxWidth:.infinity,alignment:.leading).padding().background(.thinMaterial,in:RoundedRectangle(cornerRadius:16))}.buttonStyle(.plain)
                         Text("Learning path").font(.title2.bold())
                         NavigationLink { LessonList(language:language,mode:nil) } label:{
                             HStack { Image(systemName:"list.number").font(.title2); VStack(alignment:.leading) { Text("From patterns to expression").font(.headline); Text("\(lessons.count) guided lessons · recommended order").font(.caption).foregroundStyle(.secondary) }; Spacer(); Image(systemName:"chevron.right") }.padding().background(.thinMaterial,in:RoundedRectangle(cornerRadius:16))
@@ -83,11 +84,12 @@ struct Home: View {
                         ForEach(studio.allLessons.filter{if let r=studio.data.reviews[$0.id]{return r.due<=Date()};return false}) { l in NavigationLink(l.title){Practice(lesson:l)} }
                         Text("Review dates are based on your own recall rating, not a certified proficiency assessment.").font(.footnote).foregroundStyle(.secondary)
                     }
+                    Section("Data portability"){NavigationLink("Backup and restore"){BackupView()}}
                     Section("Preferences"){Stepper("Daily goal: \(goal) min",value:$goal,in:5...60,step:5);Text("MSA is not Algerian Darija. Speech recognition is not pronunciation scoring. Offline availability depends on the installed language models.")}
                 }.navigationTitle("Progress")
             }.tabItem{Label("Progress",systemImage:"chart.bar")}
         }.onChange(of:agoraRoute, initial:true){_,value in if !value.isEmpty { voiceRoute=value; agoraRoute="" } }
-        .sheet(isPresented:Binding(get:{!voiceRoute.isEmpty},set:{if !$0{voiceRoute=""}})){
+        .sheet(isPresented:Binding(get:{welcomed && !voiceRoute.isEmpty},set:{if !$0{voiceRoute=""}})){
             NavigationStack {
                 Group {
                     if voiceRoute=="conversation" { TutorView() }

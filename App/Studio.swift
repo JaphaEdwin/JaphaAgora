@@ -26,6 +26,9 @@ struct ProgressData: Codable {
 }
 @MainActor final class Studio: NSObject, ObservableObject, AVAudioRecorderDelegate {
     @Published private(set) var data = ProgressData()
+    @Published private(set) var importedLessons:[Lesson]=[]
+    @Published private(set) var immersion:[ImmersionItem]=[]
+    var allLessons:[Lesson] { curriculum + advancedLessons + importedLessons }
     @Published var notice = ""
     @Published private(set) var recording = false
     @Published private(set) var processing = false
@@ -47,6 +50,8 @@ struct ProgressData: Codable {
     private var observers: [NSObjectProtocol] = []
     override init() {
         super.init()
+        importedLessons=(try? JSONDecoder().decode([Lesson].self,from:Data(contentsOf:folder.appendingPathComponent("packs.json")))) ?? []
+        immersion=(try? JSONDecoder().decode([ImmersionItem].self,from:Data(contentsOf:folder.appendingPathComponent("immersion.json")))) ?? []
         if let d = try? Data(contentsOf:index), let v = try? JSONDecoder().decode(ProgressData.self,from:d) { data = v }
         else if let d = try? Data(contentsOf:backup), let v = try? JSONDecoder().decode(ProgressData.self,from:d) { data = v; notice = "Recovered previous library backup." }
         else if fm.fileExists(atPath:index.path) || fm.fileExists(atPath:backup.path) { healthy = false; notice = "Practice index unreadable. Export recordings in Files; writes are disabled." }
@@ -176,8 +181,26 @@ struct ProgressData: Codable {
         review.repetitions+=1
         data.reviews[lesson.id]=review; _=persist()
     }
+    func importPack(_ pack:LessonPack)throws {
+        guard healthy,pack.version==1,!pack.lessons.isEmpty,pack.lessons.count<=300,importedLessons.count+pack.lessons.count<=3000 else{throw LocalError.failure("Unsupported or oversized lesson pack.")}
+        var ids=Set(allLessons.map(\.id))
+        for l in pack.lessons {
+            guard l.id.hasPrefix("custom-"),l.id.count<=100,ids.insert(l.id).inserted,
+            ["A1","A2","B1","B2","C1","C2"].contains(l.level ?? "A1"),
+            [l.title,l.explanation,l.question,l.model,l.meaning,l.analysis].allSatisfy({!$0.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty && $0.count<=4000}) else{throw LocalError.failure("Invalid or duplicate lesson: "+l.id)}
+        }
+        let next=importedLessons+pack.lessons
+        try JSONEncoder().encode(next).write(to:folder.appendingPathComponent("packs.json"),options:.atomic)
+        importedLessons=next
+    }
+    func saveImmersion(_ item:ImmersionItem)throws{
+        guard healthy,immersion.count<5000,item.excerpt.count<=8000 else{throw LocalError.failure("Cannot save this immersion item.")}
+        let next=[item]+immersion
+        try JSONEncoder().encode(next).write(to:folder.appendingPathComponent("immersion.json"),options:.atomic)
+        immersion=next
+    }
     func next(_ lang:Language) -> Lesson? {
-        let ls=curriculum.filter{$0.language==lang}
+        let ls=allLessons.filter{$0.language==lang}
         return ls.first { if let r=data.reviews[$0.id] { return r.due<=Date() }; return false }
             ?? ls.first{data.reviews[$0.id]==nil} ?? ls.min{(data.reviews[$0.id]?.due ?? .distantPast)<(data.reviews[$1.id]?.due ?? .distantPast)}
     }

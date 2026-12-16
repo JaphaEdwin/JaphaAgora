@@ -9,7 +9,7 @@ struct Home: View {
     @AppStorage("language") private var language=Language.french
     @AppStorage("goal") private var goal=15
     @AppStorage("welcomed") private var welcomed=false
-    private var lessons:[Lesson] { curriculum.filter{$0.language==language} }
+    private var lessons:[Lesson] { studio.allLessons.filter{$0.language==language} }
     private var today:[Attempt] { studio.data.attempts.filter{Calendar.current.isDateInToday($0.date)} }
     private var completed:Int { today.filter{$0.completed}.count }
     var body:some View {
@@ -36,6 +36,8 @@ struct Home: View {
                                 Spacer(); Image(systemName:"chevron.right")
                             }.padding().background(.thinMaterial,in:RoundedRectangle(cornerRadius:16))
                         }.buttonStyle(.plain)
+                        NavigationLink { ExpansionView() } label:{Label("A1–C2 pathways & lesson packs",systemImage:"map").frame(maxWidth:.infinity,alignment:.leading).padding().background(.thinMaterial,in:RoundedRectangle(cornerRadius:16))}.buttonStyle(.plain)
+                        NavigationLink { RhythmView() } label:{Label("Immersion & Rhythm",systemImage:"headphones").frame(maxWidth:.infinity,alignment:.leading).padding().background(.thinMaterial,in:RoundedRectangle(cornerRadius:16))}.buttonStyle(.plain)
                         Text("Learning path").font(.title2.bold())
                         NavigationLink { LessonList(language:language,mode:nil) } label:{
                             HStack { Image(systemName:"list.number").font(.title2); VStack(alignment:.leading) { Text("From patterns to expression").font(.headline); Text("\(lessons.count) guided lessons · recommended order").font(.caption).foregroundStyle(.secondary) }; Spacer(); Image(systemName:"chevron.right") }.padding().background(.thinMaterial,in:RoundedRectangle(cornerRadius:16))
@@ -56,7 +58,7 @@ struct Home: View {
                     Section("Practice history") {
                         if studio.data.attempts.isEmpty { ContentUnavailableView("No practice yet",systemImage:"waveform",description:Text("Begin a guided lesson.")) }
                         ForEach(studio.data.attempts) { a in NavigationLink { HistoryDetail(id:a.id) } label:{
-                            VStack(alignment:.leading,spacing:4){Text(curriculum.first{$0.id==a.lessonID}?.title ?? "Recovered audio").font(.headline);Text(a.language.name+" · "+a.date.formatted(date:.abbreviated,time:.shortened)).font(.caption).foregroundStyle(.secondary);Text(a.completed ? "Completed":"Draft").font(.caption)}
+                            VStack(alignment:.leading,spacing:4){Text(studio.allLessons.first{$0.id==a.lessonID}?.title ?? "Recovered audio").font(.headline);Text(a.language.name+" · "+a.date.formatted(date:.abbreviated,time:.shortened)).font(.caption).foregroundStyle(.secondary);Text(a.completed ? "Completed":"Draft").font(.caption)}
                         } }
                     }
                 }.navigationTitle("Library")
@@ -67,13 +69,13 @@ struct Home: View {
                         LabeledContent("Completed exercises",value:String(studio.data.attempts.filter{$0.completed}.count))
                         LabeledContent("Recorded minutes",value:String(format:"%.1f",studio.data.attempts.reduce(0){$0+$1.seconds}/60))
                         ForEach(Language.allCases) { l in
-                            let ls=curriculum.filter{$0.language==l}
+                            let ls=studio.allLessons.filter{$0.language==l}
                             let n=ls.filter{studio.data.reviews[$0.id] != nil}.count
                             VStack(alignment:.leading){LabeledContent(l.name,value:"\(n)/\(ls.count) practiced");ProgressView(value:Double(n),total:Double(max(1,ls.count)))}
                         }
                     }
                     Section("Review") {
-                        ForEach(curriculum.filter{if let r=studio.data.reviews[$0.id]{return r.due<=Date()};return false}) { l in NavigationLink(l.title){Practice(lesson:l)} }
+                        ForEach(studio.allLessons.filter{if let r=studio.data.reviews[$0.id]{return r.due<=Date()};return false}) { l in NavigationLink(l.title){Practice(lesson:l)} }
                         Text("Review dates are based on your own recall rating, not a certified proficiency assessment.").font(.footnote).foregroundStyle(.secondary)
                     }
                     Section("Preferences"){Stepper("Daily goal: \(goal) min",value:$goal,in:5...60,step:5);Text("MSA is not Algerian Darija. Speech recognition is not pronunciation scoring. Offline availability depends on the installed language models.")}
@@ -96,7 +98,7 @@ struct LessonList:View {
     let language:Language;let mode:Mode?
     @EnvironmentObject var studio:Studio
     var body:some View {
-        List(curriculum.filter{$0.language==language && (mode==nil || $0.mode==mode)}){l in
+        List(studio.allLessons.filter{$0.language==language && (mode==nil || $0.mode==mode)}){l in
             NavigationLink {Practice(lesson:l)} label:{
                 VStack(alignment:.leading,spacing:4){Text(l.title).font(.headline);Text(l.mode.title+(studio.data.reviews[l.id] == nil ? " · New":" · Practiced")).font(.caption).foregroundStyle(.secondary)}
             }
@@ -182,7 +184,7 @@ struct HistoryDetail:View {
     var body:some View {
         if let a=studio.attempt(id){
             ScrollView{VStack(alignment:.leading,spacing:16){
-                Text(curriculum.first{$0.id==a.lessonID}?.title ?? "Recovered recording").font(.title.bold())
+                Text(studio.allLessons.first{$0.id==a.lessonID}?.title ?? "Recovered recording").font(.title.bold())
                 Text(a.response.isEmpty ? "No saved response":a.response).textSelection(.enabled)
                 if !a.translation.isEmpty{Text(a.translation).textSelection(.enabled)}
                 if !a.reflection.isEmpty{Text(a.reflection).foregroundStyle(.secondary)}

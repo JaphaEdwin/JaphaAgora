@@ -28,7 +28,7 @@ struct ProgressData: Codable {
     @Published private(set) var data = ProgressData()
     @Published private(set) var importedLessons:[Lesson]=[]
     @Published private(set) var immersion:[ImmersionItem]=[]
-    var allLessons:[Lesson] { curriculum + academyLessons + advancedLessons + importedLessons }
+    var allLessons:[Lesson] { curriculum + academyLessons + deepLessons + advancedLessons + importedLessons }
     @Published var notice = ""
     @Published private(set) var recording = false
     @Published private(set) var processing = false
@@ -174,12 +174,14 @@ struct ProgressData: Codable {
     }
     func finish(_ id:UUID,lesson:Lesson,remembered:Bool) {
         guard healthy,!processing,!recording,let a=attempt(id),!a.completed else { return }
-        edit(id) { $0.completed=true }
+        let previous=data
+        guard let index=data.attempts.firstIndex(where:{$0.id==id}) else{return}
+        data.attempts[index].completed=true
         var review=data.reviews[lesson.id] ?? Review()
         review.interval=remembered ? min(60,max(1,review.interval*2)) : 0
         review.due=Calendar.current.date(byAdding:.day,value:review.interval,to:Date()) ?? Date()
         review.repetitions+=1
-        data.reviews[lesson.id]=review; _=persist()
+        data.reviews[lesson.id]=review; if !persist(){data=previous}
     }
     func importPack(_ pack:LessonPack)throws {
         guard healthy,pack.version==1,!pack.lessons.isEmpty,pack.lessons.count<=300,importedLessons.count+pack.lessons.count<=3000 else{throw LocalError.failure("Unsupported or oversized lesson pack.")}
@@ -200,7 +202,7 @@ struct ProgressData: Codable {
         immersion=next
     }
     func next(_ lang:Language) -> Lesson? {
-        let ls=allLessons.filter{$0.language==lang}
+        let ls=allLessons.filter{$0.language==lang}.sorted { ($0.level ?? "A1") < ($1.level ?? "A1") }
         return ls.first { if let r=data.reviews[$0.id] { return r.due<=Date() }; return false }
             ?? ls.first{data.reviews[$0.id]==nil} ?? ls.min{(data.reviews[$0.id]?.due ?? .distantPast)<(data.reviews[$1.id]?.due ?? .distantPast)}
     }

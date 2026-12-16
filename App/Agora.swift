@@ -38,6 +38,7 @@ struct Home: View {
                                 Spacer(); Image(systemName:"chevron.right")
                             }.padding().background(.thinMaterial,in:RoundedRectangle(cornerRadius:16))
                         }.buttonStyle(.plain)
+                        NavigationLink { MasteryLab() } label:{Label("Mastery lab & grammar reference",systemImage:"brain.head.profile").frame(maxWidth:.infinity,alignment:.leading).padding().background(.thinMaterial,in:RoundedRectangle(cornerRadius:16))}.buttonStyle(.plain)
                         NavigationLink { ExpansionView() } label:{Label("French academy & lesson packs",systemImage:"map").frame(maxWidth:.infinity,alignment:.leading).padding().background(.thinMaterial,in:RoundedRectangle(cornerRadius:16))}.buttonStyle(.plain)
                         NavigationLink { RhythmView() } label:{Label("Immersion & Rhythm",systemImage:"headphones").frame(maxWidth:.infinity,alignment:.leading).padding().background(.thinMaterial,in:RoundedRectangle(cornerRadius:16))}.buttonStyle(.plain)
                         Text("Learning path").font(.title2.bold())
@@ -88,7 +89,7 @@ struct Home: View {
             NavigationStack {
                 Group {
                     if voiceRoute=="conversation" { TutorView() }
-                    else if voiceRoute=="review" { LessonList(language:.french,mode:nil) }
+                    else if voiceRoute=="review" { MasteryLab() }
                     else if let next=studio.next(.french) { Practice(lesson:next) }
                     else { Text("No lesson available") }
                 }.toolbar { ToolbarItem(placement:.cancellationAction){Button("Close"){voiceRoute=""}} }

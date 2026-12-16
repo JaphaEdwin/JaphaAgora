@@ -32,7 +32,10 @@ jobs:
           assert len(extra) == 12 and len(set(ids + extra)) == 46
           academy = re.findall(r'\.init\(id:"([^"]+)"', Path('App/Academy.swift').read_text())
           assert len(academy) >= 20 and len(set(ids + extra + academy)) == 46 + len(academy)
-          print('Verified', 46 + len(academy), 'unique lesson IDs')
+          deep = re.findall(r'\.init\(id:"([^"]+)"', Path('App/DeepCurriculum.swift').read_text())
+          assert len(deep) == 48
+          assert len(set(ids + extra + academy + deep)) == 46 + len(academy) + len(deep)
+          print('Verified', 46 + len(academy) + len(deep), 'unique lesson IDs')
           PY
       - name: Generate project
         run: |

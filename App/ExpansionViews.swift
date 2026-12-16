@@ -15,7 +15,7 @@ struct ExpansionView:View {
                 ForEach(studio.allLessons.filter{$0.language==language && (level=="All" || ($0.level ?? "A1")==level)}){l in
                     NavigationLink{Practice(lesson:l)}label:{VStack(alignment:.leading){Text(l.title);Text((l.level ?? "A1")+" · "+l.mode.title).font(.caption).foregroundStyle(.secondary)}}
                 }
-                Text("Levels describe exercise difficulty, not certified proficiency. Advanced lessons are samples.").font(.caption)
+                Text("Levels describe exercise difficulty, not certified proficiency. The curriculum is still expanding; these lessons alone do not establish proficiency.").font(.caption)
             }
             Section("Extend Agora"){
                 Button("Import curriculum JSON"){importing=true}

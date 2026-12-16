@@ -1,0 +1,58 @@
+name: Build Agora unsigned IPA
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: macos-15
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Select Xcode 26
+        run: |
+          set -e
+          XCODE=$(find /Applications -maxdepth 1 -name 'Xcode_26*.app' | sort -V | tail -1)
+          test -n "$XCODE"
+          sudo xcode-select -s "$XCODE/Contents/Developer"
+          xcodebuild -version
+      - name: Verify curriculum
+        run: |
+          python3 - <<'PY'
+          import re
+          from pathlib import Path
+          text = Path('App/Curriculum.swift').read_text()
+          ids = re.findall(r'\.init\(id:"([^"]+)"', text)
+          assert len(ids) == len(set(ids)) == 34, ids
+          for prefix, count in [('f',13),('a',13),('e',8)]:
+              assert sum(i.startswith(prefix) for i in ids) == count
+          print('Verified 34 unique lesson IDs')
+          PY
+      - name: Generate project
+        run: |
+          brew install xcodegen
+          xcodegen generate
+      - name: Compile
+        run: |
+          set -o pipefail
+          xcodebuild -project JaphaAgora.xcodeproj -scheme JaphaAgora -configuration Release -sdk iphoneos -destination 'generic/platform=iOS' -derivedDataPath build CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO build
+      - name: Verify and package
+        run: |
+          set -euxo pipefail
+          APP=build/Build/Products/Release-iphoneos/JaphaAgora.app
+          test -f "$APP/JaphaAgora"
+          plutil -lint "$APP/Info.plist"
+          for KEY in CFBundleName CFBundleIdentifier CFBundleExecutable CFBundleVersion CFBundleShortVersionString NSMicrophoneUsageDescription NSSpeechRecognitionUsageDescription; do
+            test -n "$(/usr/libexec/PlistBuddy -c "Print :$KEY" "$APP/Info.plist")"
+          done
+          mkdir -p Payload
+          cp -R "$APP" Payload/
+          zip -qry JaphaAgora-unsigned.ipa Payload
+          unzip -t JaphaAgora-unsigned.ipa
+      - uses: actions/upload-artifact@v4
+        with:
+          name: JaphaAgora-unsigned
+          path: JaphaAgora-unsigned.ipa
+          if-no-files-found: error

@@ -30,6 +30,16 @@ jobs:
               assert sum(i.startswith(prefix) for i in ids) == count
           print('Verified 34 unique lesson IDs')
           PY
+      - name: Fetch pinned llama.cpp framework
+        run: |
+          set -euxo pipefail
+          curl --fail --location --retry 3 -o llama.zip https://github.com/ggml-org/llama.cpp/releases/download/b5046/llama-b5046-xcframework.zip
+          echo 'c19be78b5f00d8d29a25da41042cb7afa094cbf6280a225abe614b03b20029ab  llama.zip' | shasum -a 256 -c -
+          unzip -q llama.zip -d llama-vendor
+          mkdir -p Vendor
+          FRAMEWORK=$(find llama-vendor -type d -name llama.xcframework -print -quit)
+          test -n "$FRAMEWORK"
+          mv "$FRAMEWORK" Vendor/llama.xcframework
       - name: Generate project
         run: |
           brew install xcodegen
@@ -43,6 +53,8 @@ jobs:
           set -euxo pipefail
           APP=build/Build/Products/Release-iphoneos/JaphaAgora.app
           test -f "$APP/JaphaAgora"
+          test -d "$APP/Frameworks/llama.framework"
+          otool -L "$APP/JaphaAgora"
           plutil -lint "$APP/Info.plist"
           for KEY in CFBundleName CFBundleIdentifier CFBundleExecutable CFBundleVersion CFBundleShortVersionString NSMicrophoneUsageDescription NSSpeechRecognitionUsageDescription; do
             test -n "$(/usr/libexec/PlistBuddy -c "Print :$KEY" "$APP/Info.plist")"

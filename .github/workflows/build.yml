@@ -28,7 +28,9 @@ jobs:
           assert len(ids) == len(set(ids)) == 34, ids
           for prefix, count in [('f',13),('a',13),('e',8)]:
               assert sum(i.startswith(prefix) for i in ids) == count
-          print('Verified 34 unique lesson IDs')
+          extra = re.findall(r'\.init\(id:"([^"]+)"', Path('App/Expansion.swift').read_text())
+          assert len(extra) == 12 and len(set(ids + extra)) == 46
+          print('Verified 46 unique lesson IDs across core and expanded curriculum')
           PY
       - name: Fetch pinned llama.cpp framework
         run: |

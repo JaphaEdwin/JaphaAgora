@@ -8,7 +8,7 @@ permissions:
 jobs:
   build:
     runs-on: macos-15
-    timeout-minutes: 30
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
       - name: Select Xcode 26
@@ -39,14 +39,25 @@ jobs:
           PY
       - name: Generate project
         run: |
-          brew install xcodegen
+          if ! command -v xcodegen >/dev/null; then
+            HOMEBREW_NO_AUTO_UPDATE=1 brew install xcodegen
+          fi
+          xcodegen --version
           swift Scripts/GenerateIcon.swift
           sips -g pixelWidth -g pixelHeight -g hasAlpha App/Assets.xcassets/AppIcon.appiconset/AppIcon.png
           xcodegen generate
       - name: Compile
+        timeout-minutes: 20
         run: |
           set -o pipefail
-          xcodebuild -project JaphaAgora.xcodeproj -scheme JaphaAgora -configuration Release -sdk iphoneos -destination 'generic/platform=iOS' -derivedDataPath build CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO build
+          xcodebuild -project JaphaAgora.xcodeproj -scheme JaphaAgora -configuration Release -sdk iphoneos -destination 'generic/platform=iOS' -derivedDataPath build CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO build 2>&1 | tee compile.log
+      - name: Upload compile diagnostics
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: Agora-compile-diagnostics
+          path: compile.log
+          if-no-files-found: ignore
       - name: Verify and package
         run: |
           set -euxo pipefail
